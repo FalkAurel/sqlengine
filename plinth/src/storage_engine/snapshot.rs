@@ -5,7 +5,7 @@ use crate::{
     writer_buffer::WriteBufferSnapshot,
 };
 
-pub(crate) struct Snapshot {
+pub struct Snapshot {
     head: Option<Arc<FrozenChunk>>,
     tail: Option<WriteBufferSnapshot>,
 }

@@ -3,6 +3,7 @@ use std::{collections::HashMap, marker::PhantomData};
 use crate::{
     row_index::RowIndex,
     row_state::{RowMetadata, RowState},
+    snapshot::Snapshot,
     storage_engine::{
         column::Column,
         shared::InvalidDowncast,
@@ -656,6 +657,16 @@ impl<T: TableRow, M: RowMetadata> Table<T, M> {
             LogicalSize::new(NUM_ROWS as u64),
             iterators,
         ))
+    }
+
+    pub fn snapshot<I: Index>(&mut self, column: I) -> Result<Snapshot, IndexNotFound> {
+        let index: LogicalOffset = column.resolve(self)?;
+        match self.columns.get_mut(index.as_usize()) {
+            Some(column) => Ok(column.snapshot()),
+            None => unreachable!(
+                "Would imply that the Index::resolve is faulty aka the column resolver is inconsitent"
+            ),
+        }
     }
 }
 

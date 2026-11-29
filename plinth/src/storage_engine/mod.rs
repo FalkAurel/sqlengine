@@ -11,6 +11,7 @@ pub(crate) mod vector;
 pub(crate) mod writer_buffer;
 
 pub use row_state::RowMetadata;
+pub use snapshot::Snapshot;
 pub use type_builder::{Append, AppendableType};
 
 #[cfg(feature = "bench")]

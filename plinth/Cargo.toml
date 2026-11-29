@@ -11,22 +11,36 @@ name = "profile_column"
 bench = false
 
 [features]
-bench = ["dep:criterion"]
+bench = ["dep:criterion", "dep:rayon", "dep:wide"]
+wide = ["dep:wide"]
 
 [dependencies]
 arrow = "59.2.0"
 tracing = "0.1.44"
 criterion = { version = "0.8.2", optional = true }
+rayon = { version = "1.12.0", optional = true }
 smallvec = "1.16.1"
+wide = { version = "1.7.1", optional = true }
 
 [dev-dependencies]
-rayon = "1.12.0"
 #shuttle = "0.9.1"
 
 [[bench]]
 name = "column"
 harness = false
+required-features = ["bench"]
 
 [[bench]]
 name = "table"
 harness = false
+required-features = ["bench"]
+
+[[bench]]
+name = "snapshot"
+harness = false
+required-features = ["bench"]
+
+[[bench]]
+name = "scaling"
+harness = false
+required-features = ["bench"]
