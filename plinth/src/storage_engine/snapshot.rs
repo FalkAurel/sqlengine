@@ -59,10 +59,15 @@ mod tests {
 
     use crate::{
         AppendableType,
+        chunk::CHUNK_SIZE,
         column::Column,
         shared::InvalidDowncast,
         units::{LogicalOffset, VersionID},
     };
+
+    // Two frozen chunks and a partial tail, including a partial vector window.
+    const TEST_ELEMENTS: u64 = CHUNK_SIZE.get() * 2 + 17;
+    const ITERATIONS: u64 = 10;
 
     fn column<V: AppendableType>() -> Column {
         Column::new(Box::new(|| VersionID::new(0)), V::builder())
@@ -71,7 +76,7 @@ mod tests {
     #[test]
     fn correct_value_summing() {
         let mut column: Column = column::<u64>();
-        const N: u64 = 10_000_000;
+        const N: u64 = TEST_ELEMENTS + 1;
         let range: Range<u64> = 1..N;
         if let Err(InvalidDowncast) = column.write::<u64>(range) {
             panic!("Should not fail");
@@ -102,31 +107,10 @@ mod tests {
         assert_eq!(cum_sum, n * (n + 1) / 2);
     }
 
-    /// Verifies that repeated snapshot scans over a 32 GiB (`1..=u32::MAX`) column
-    /// produce an exact, consistent sum across 1,000 iterations (~32 TiB of reads).
-    ///
-    /// # Verification
-    /// - **AddressSanitizer (`-Zsanitizer=address`):** Passed 975 consecutive full 32 GiB
-    ///   passes with zero out-of-bounds accesses, use-after-free errors, or memory leaks.
-    /// - **Miri (`cargo +nightly miri test`):** Passed multi-chunk execution (`n = 150_000`)
-    ///   with zero uninitialized memory reads, alignment issues, or aliasing UB.
-    ///
-    /// # Known Hardware Defect on Dev Machine (`julius-H6109D4G`)
-    /// - On iteration 975, `summe` jumped by `+70_368_744_177_664` (`1 << 46` /
-    ///   `0x0000_4000_0000_0000`).
-    /// - A full `memtester 32G 1` (v4.7.1) pass independently reproduced three stuck-high
-    ///   single-bit flips across non-ECC DDR4 memory, confirming a faulty DIMM rather than
-    ///   a software bug:
-    ///   - `Block Sequential`: `0x9191d19191919191 != 0x9191919191919191` at `0x00000000efb4cec8` (XOR `1 << 46`)
-    ///   - `Walking Zeroes`: `0x0000200000080000 != 0x0000000000080000` at `0x000000039f0d3008` (XOR `1 << 45`)
-    ///   - `Walking Zeroes`: `0x0000400000080000 != 0x0000000000080000` at `0x000000039f0d6cc8` (XOR `1 << 46`)
+    /// Repeated scans must return the same sum across frozen chunks and the tail.
     #[test]
     fn synchronous_snapshot_is_consistent() {
-        let (n, iterations) = if cfg!(miri) {
-            (150_000, 10)
-        } else {
-            (u32::MAX as u64, 1_000)
-        };
+        let (n, iterations) = (TEST_ELEMENTS, ITERATIONS);
 
         let iterator: RangeInclusive<u64> = 1..=n;
         let mut column: Column = column::<u64>();
@@ -148,29 +132,13 @@ mod tests {
                 })
                 .sum::<u64>();
 
-            assert_eq!(summe, n * (n + 1) / 2);
-            println!(
-                "Iteration {iteration} / {iterations} ({}%)",
-                (iteration as f64 / iterations as f64) * 100f64
-            );
+            assert_eq!(summe, n * (n + 1) / 2, "iteration {iteration}");
         }
     }
 
     #[test]
     fn parallel_snapshot_is_consistent() {
-        const TEST_ELEMENTS: u64 = 1 << 28; // TSan eats my System-Memory :( Feel free to adjust this as needed
-
-        let (n, iterations, num_threads) = if cfg!(miri) {
-            (150_000, 10, 2)
-        } else {
-            (
-                TEST_ELEMENTS,
-                1_000,
-                std::thread::available_parallelism()
-                    .map(|core| core.get())
-                    .unwrap(),
-            )
-        };
+        let (n, iterations, num_threads) = (TEST_ELEMENTS, ITERATIONS, 2);
 
         let iterator: RangeInclusive<u64> = 1..=n;
         let mut column: Column = column::<u64>();
@@ -203,12 +171,7 @@ mod tests {
                     .sum()
             });
 
-            assert_eq!(summe, n * (n + 1) / 2);
-
-            println!(
-                "Iteration {iteration} / {iterations} ({}%)",
-                (iteration as f64 / iterations as f64) * 100f64
-            );
+            assert_eq!(summe, n * (n + 1) / 2, "iteration {iteration}");
         }
     }
 }

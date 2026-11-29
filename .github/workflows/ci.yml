@@ -69,3 +69,26 @@ jobs:
           components: miri
       - uses: Swatinem/rust-cache@v2
       - run: cargo miri test -p plinth
+
+  snapshot-sanitizers:
+    name: Snapshot (${{ matrix.sanitizer }} sanitizer)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [address, thread]
+    env:
+      RUSTFLAGS: "-D warnings -A dead-code -Zsanitizer=${{ matrix.sanitizer }} -C debuginfo=1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: snapshot-${{ matrix.sanitizer }}
+      - name: Test snapshots with sanitizer
+        run: >-
+          cargo test -p plinth --lib storage_engine::snapshot::tests
+          --target x86_64-unknown-linux-gnu
+          -Zbuild-std=std,panic_unwind

@@ -23,7 +23,8 @@ use arrow::array::{Array, ArrayBuilder};
 /// builder so no new builder type is needed:
 ///
 /// ```no_run
-/// use arrow::array::Int64Builder;
+/// use arrow::array::{Int64Builder, PrimitiveArray};
+/// use arrow::datatypes::Int64Type;
 /// use plinth::{Append, AppendableType};
 ///
 /// struct Metres(i64);
@@ -92,7 +93,8 @@ pub trait Append<V: AppendableType> {
 /// # Implementing for a custom type
 ///
 /// ```no_run
-/// use arrow::array::Int64Builder;
+/// use arrow::array::{Int64Builder, PrimitiveArray};
+/// use arrow::datatypes::Int64Type;
 /// use plinth::{Append, AppendableType};
 ///
 /// struct Metres(i64);
